@@ -1,3 +1,12 @@
+## 订阅节点（v0.2.0，`/vercel` 订阅共 8 条）
+
+- VLESS-WS、Trojan-WS、SS-none（v2ray-plugin WS，老节点保留兼容）
+- **VLESS-HTTPUpgrade、Trojan-HTTPUpgrade**（新增，路径 `WSPATH-hu`）
+- **SS aes-128-gcm over WS**（新增，路径 `WSPATH-ss`，密码由 UUID 派生）
+- **VLESS-XHTTP-H2、VLESS-XHTTP-H3**（新增，路径 `WSPATH-xh`，`type=xhttp&mode=auto`，除 `alpn=h2/h3` 外完全相同；服务端纯 JS 实现，packet-up / stream-up / stream-one 三种模式都接，本地用 Xray 26.11.9 实测通过）
+
+另：`PORT` 支持 `SERVER_PORT` 回退；封面页为流浪狗救助页。
+
 ## Vercel 部署说明
 1：点击Use this template ➡ Create a new repostory 创建一个私密项目, 名称随意
 
