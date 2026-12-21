@@ -23,7 +23,8 @@ const NEZHA_KEY = process.env.NEZHA_KEY || '';
 const DOMAIN = process.env.DOMAIN || 'your-domain.com';    
 const AUTO_ACCESS = process.env.AUTO_ACCESS || false;      
 const SUB_PATH = process.env.SUB_PATH || 'vercel';           
-const NAME = process.env.NAME || 'Vercel';                       
+const NAME = process.env.NAME || 'Vercel';
+const DOMAINS = process.env.DOMAINS || ''; // 多项目合并订阅: 名称=域名,名称=域名 例: HK=xxx.vercel.app,JP=yyy.vercel.app                       
 const PORT = process.env.PORT || 3000;                    
 
 // NZ-Agent
@@ -115,14 +116,23 @@ const httpServer = http.createServer(async (req, res) => {
     return;
   } else if (req.url === `/${SUB_PATH}`) {
     await getisp();await getip();
-    const namePart = NAME ? `${NAME}-${ISP}` : ISP;
     const tlsParam = Tls === 'tls' ? 'tls' : 'none';
     const ssTlsParam = Tls === 'tls' ? 'tls;' : '';
-    const vlsURL = `vless://${UUID}@${CurrentDomain}:${CurrentPort}?encryption=none&security=${tlsParam}&sni=${CurrentDomain}&fp=chrome&type=ws&host=${CurrentDomain}&path=%2F${WSPATH}#${namePart}`;
-    const troURL = `trojan://${UUID}@${CurrentDomain}:${CurrentPort}?security=${tlsParam}&sni=${CurrentDomain}&fp=chrome&type=ws&host=${CurrentDomain}&path=%2F${WSPATH}#${namePart}`;
     const ssMethodPassword = Buffer.from(`none:${UUID}`).toString('base64');
-    const ssURL = `ss://${ssMethodPassword}@${CurrentDomain}:${CurrentPort}?plugin=v2ray-plugin;mode%3Dwebsocket;host%3D${CurrentDomain};path%3D%2F${WSPATH};${ssTlsParam}sni%3D${CurrentDomain};skip-cert-verify%3Dtrue;mux%3D0#${namePart}`;
-    const subscription = vlsURL + '\n' + troURL + '\n' + ssURL;
+    // 多项目合并: DOMAINS=HK=xxx.vercel.app,JP=yyy.vercel.app; 留空则只出本项目一条域名
+    let entries = DOMAINS.split(',').map(x => x.trim()).filter(Boolean).map(x => {
+      const i = x.indexOf('=');
+      return i > 0 ? { tag: x.slice(0, i).trim(), domain: x.slice(i + 1).trim() } : { tag: '', domain: x };
+    }).filter(e => e.domain);
+    if (!entries.length) entries = [{ tag: '', domain: CurrentDomain }];
+    const lines = [];
+    for (const { tag, domain } of entries) {
+      const namePart = tag ? `${NAME}-${tag}` : (NAME ? `${NAME}-${ISP}` : ISP);
+      lines.push(`vless://${UUID}@${domain}:${CurrentPort}?encryption=none&security=${tlsParam}&sni=${domain}&fp=chrome&type=ws&host=${domain}&path=%2F${WSPATH}#${namePart}-VLESS`);
+      lines.push(`trojan://${UUID}@${domain}:${CurrentPort}?security=${tlsParam}&sni=${domain}&fp=chrome&type=ws&host=${domain}&path=%2F${WSPATH}#${namePart}-Trojan`);
+      lines.push(`ss://${ssMethodPassword}@${domain}:${CurrentPort}?plugin=v2ray-plugin;mode%3Dwebsocket;host%3D${domain};path%3D%2F${WSPATH};${ssTlsParam}sni%3D${domain};skip-cert-verify%3Dtrue;mux%3D0#${namePart}-SS`);
+    }
+    const subscription = lines.join('\n');
     const base64Content = Buffer.from(subscription).toString('base64');
 
     res.writeHead(200, { 'Content-Type': 'text/plain' });
